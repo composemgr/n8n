@@ -58,7 +58,7 @@ services:
       POSTGRES_USER: ${DB_USER_NAME:-n8n}
       POSTGRES_PASSWORD: ${DB_USER_PASS:-changeme_db_password}
     volumes:
-      - './rootfs/db/postgres/n8n:/var/lib/postgresql/data'
+      - './rootfs/data/db/postgres/n8n:/var/lib/postgresql/data'
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${DB_USER_NAME:-n8n}']
       interval: 10s
