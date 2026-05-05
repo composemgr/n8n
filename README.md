@@ -58,8 +58,8 @@ See `docker-compose.yaml` for complete list of configurable options.
 
 ## 📂 Volumes
 
-- `./rootfs/data/n8n` - Data storage
-- `./rootfs/data/db/postgres/n8n` - Data storage
+- `./volumes/data/n8n` - Data storage
+- `./volumes/data/db/postgres/n8n` - Data storage
 
 ## 🔐 Security
 
