@@ -17,6 +17,8 @@ services:
     logging: *default-logging
     environment:
       TZ: ${TZ:-America/New_York}
+      CONTAINER_NAME: n8n-app
+      HOSTNAME: ${BASE_HOST_NAME:-$HOSTNAME}
       N8N_HOST: ${BASE_HOST_NAME:-$HOSTNAME}
       N8N_PORT: 5678
       N8N_PROTOCOL: https
@@ -32,8 +34,8 @@ services:
       N8N_EMAIL_MODE: smtp
       N8N_SMTP_HOST: ${EMAIL_SERVER_HOST:-172.17.0.1}
       N8N_SMTP_PORT: ${EMAIL_SERVER_PORT:-587}
-      N8N_SMTP_USER: ${EMAIL_SERVER_USER:-}
-      N8N_SMTP_PASS: ${EMAIL_SERVER_PASS:-}
+      N8N_SMTP_USER: ${EMAIL_SERVER_LOGIN_NAME:-}
+      N8N_SMTP_PASS: ${EMAIL_SERVER_LOGIN_PASS:-}
       N8N_SMTP_SENDER: ${EMAIL_SERVER_MAIL_FROM:-no-reply@example.com}
     ports:
       - '172.17.0.1:5678:5678'
@@ -44,6 +46,24 @@ services:
         condition: service_healthy
     networks:
       - n8n
+      - proxy
+      - cloudflare
+    labels:
+      - 'traefik.enable=true'
+      - 'cloudflare.enable=true'
+      - 'traefik.docker.network=proxy'
+      - 'cloudflare.service=http://n8n-app:5678'
+      - 'cloudflare.hostname=n8n.${CLOUDFLARE_ZONE_NAME:-}'
+      - 'traefik.http.routers.n8n-app.entrypoints=http'
+      - 'traefik.http.routers.n8n-app-secure.tls=true'
+      - 'traefik.http.routers.n8n-app.rule=Host($(${BASE_HOST_NAME:-$HOSTNAME}))'
+      - 'traefik.http.middlewares.n8n-app-https-redirect.redirectscheme.scheme=https'
+      - 'traefik.http.routers.n8n-app.middlewares=n8n-app-https-redirect'
+      - 'traefik.http.routers.n8n-app-secure.entrypoints=https'
+      - 'traefik.http.routers.n8n-app-secure.rule=Host($(${BASE_HOST_NAME:-$HOSTNAME}))'
+      - 'traefik.http.routers.n8n-app-secure.tls.certresolver=cloudflare'
+      - 'traefik.http.routers.n8n-app-secure.service=n8n-app'
+      - 'traefik.http.services.n8n-app.loadbalancer.server.port=5678'
 
   db:
     image: postgres:latest
@@ -54,6 +74,7 @@ services:
     logging: *default-logging
     environment:
       TZ: ${TZ:-America/New_York}
+      CONTAINER_NAME: n8n-db
       POSTGRES_DB: ${DB_CREATE_DATABASE_NAME:-n8n}
       POSTGRES_USER: ${DB_USER_NAME:-n8n}
       POSTGRES_PASSWORD: ${DB_USER_PASS:-changeme_db_password}
@@ -71,3 +92,7 @@ networks:
   n8n:
     name: n8n
     external: false
+  proxy:
+    external: true
+  cloudflare:
+    external: true
