@@ -1,4 +1,4 @@
-# nginx proxy address - http://172.17.0.1:5678
+# nginx proxy address - http://172.17.0.1:64264
 
 name: n8n
 x-logging: &default-logging
@@ -11,6 +11,7 @@ services:
   app:
     image: n8nio/n8n:latest
     container_name: n8n-app
+    domainname: ${BASE_DOMAIN_NAME:-example.com}
     hostname: ${BASE_HOST_NAME:-$HOSTNAME}
     restart: always
     pull_policy: always
@@ -21,59 +22,44 @@ services:
       HOSTNAME: ${BASE_HOST_NAME:-$HOSTNAME}
       N8N_HOST: ${BASE_HOST_NAME:-$HOSTNAME}
       N8N_PORT: 5678
-      N8N_PROTOCOL: https
-      WEBHOOK_URL: https://${BASE_HOST_NAME:-$HOSTNAME}
+      N8N_PROTOCOL: ${N8N_PROTOCOL:-http}
+      N8N_EDITOR_BASE_URL: ${N8N_EDITOR_BASE_URL:-http://${BASE_HOST_NAME:-$HOSTNAME}:64264}
+      WEBHOOK_URL: ${N8N_WEBHOOK_URL:-http://${BASE_HOST_NAME:-$HOSTNAME}:64264/}
       GENERIC_TIMEZONE: ${TZ:-America/New_York}
-      N8N_ENCRYPTION_KEY: ${ENCRYPTION_KEY:-changeme_secret_key_min_32_chars}
+      N8N_SECURE_COOKIE: ${N8N_SECURE_COOKIE:-false}
+      N8N_ENCRYPTION_KEY: ${ENCRYPTION_KEY:-replace-with-a-random-32-byte-hex-string}
       DB_TYPE: postgresdb
       DB_POSTGRESDB_HOST: n8n-db
       DB_POSTGRESDB_PORT: 5432
       DB_POSTGRESDB_DATABASE: ${DB_CREATE_DATABASE_NAME:-n8n}
       DB_POSTGRESDB_USER: ${DB_USER_NAME:-n8n}
-      DB_POSTGRESDB_PASSWORD: ${DB_USER_PASS:-changeme_db_password}
-      N8N_EMAIL_MODE: smtp
+      DB_POSTGRESDB_PASSWORD: ${DB_USER_PASS:-replace-with-a-random-password}
+      N8N_EMAIL_MODE: ${N8N_EMAIL_MODE:-smtp}
       N8N_SMTP_HOST: ${EMAIL_SERVER_HOST:-172.17.0.1}
       N8N_SMTP_PORT: ${EMAIL_SERVER_PORT:-587}
       N8N_SMTP_USER: ${EMAIL_SERVER_LOGIN_NAME:-}
       N8N_SMTP_PASS: ${EMAIL_SERVER_LOGIN_PASS:-}
       N8N_SMTP_SENDER: ${EMAIL_SERVER_MAIL_FROM:-no-reply@example.com}
     ports:
-      - '172.17.0.1:5678:5678'
+      - '172.17.0.1:64264:5678'
     volumes:
-      - './volumes/data/n8n:/home/node/.n8n'
+      - './volumes/data/n8n:/home/node/.n8n:z'
     depends_on:
-      db:
+      n8n-db:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-q", "--tries=1", "--spider", "http://localhost:5678/healthz"]
+      test: ['CMD', 'wget', '-q', '--tries=1', '--spider', 'http://localhost:5678/healthz']
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
     networks:
       - n8n
-      - proxy
-      - cloudflare
-    labels:
-      - 'traefik.enable=true'
-      - 'cloudflare.enable=true'
-      - 'traefik.docker.network=proxy'
-      - 'cloudflare.service=http://n8n-app:5678'
-      - 'cloudflare.hostname=n8n.${CLOUDFLARE_ZONE_NAME:-}'
-      - 'traefik.http.routers.n8n-app.entrypoints=http'
-      - 'traefik.http.routers.n8n-app-secure.tls=true'
-      - 'traefik.http.routers.n8n-app.rule=Host($(${BASE_HOST_NAME:-$HOSTNAME}))'
-      - 'traefik.http.middlewares.n8n-app-https-redirect.redirectscheme.scheme=https'
-      - 'traefik.http.routers.n8n-app.middlewares=n8n-app-https-redirect'
-      - 'traefik.http.routers.n8n-app-secure.entrypoints=https'
-      - 'traefik.http.routers.n8n-app-secure.rule=Host($(${BASE_HOST_NAME:-$HOSTNAME}))'
-      - 'traefik.http.routers.n8n-app-secure.tls.certresolver=cloudflare'
-      - 'traefik.http.routers.n8n-app-secure.service=n8n-app'
-      - 'traefik.http.services.n8n-app.loadbalancer.server.port=5678'
 
-  db:
+  n8n-db:
     image: postgres:latest
     container_name: n8n-db
+    domainname: ${BASE_DOMAIN_NAME:-example.com}
     hostname: n8n-db
     restart: always
     pull_policy: always
@@ -83,11 +69,11 @@ services:
       CONTAINER_NAME: n8n-db
       POSTGRES_DB: ${DB_CREATE_DATABASE_NAME:-n8n}
       POSTGRES_USER: ${DB_USER_NAME:-n8n}
-      POSTGRES_PASSWORD: ${DB_USER_PASS:-changeme_db_password}
+      POSTGRES_PASSWORD: ${DB_USER_PASS:-replace-with-a-random-password}
     volumes:
-      - './volumes/data/db/postgres/n8n:/var/lib/postgresql/data'
+      - './volumes/db/postgres/n8n:/var/lib/postgresql/data:z'
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER_NAME:-n8n}']
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -98,7 +84,3 @@ networks:
   n8n:
     name: n8n
     external: false
-  proxy:
-    external: true
-  cloudflare:
-    external: true
